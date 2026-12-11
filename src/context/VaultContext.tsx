@@ -1,4 +1,4 @@
-﻿import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Meta, VaultData, VaultEntry } from '../types';
@@ -24,16 +24,18 @@ import {
   saveVault,
   saveWrappedKey,
   vaultExists,
-  wipeAllVaultFiles,
 } from '../storage/db';
 import {
-  deleteDataKeyFromSecureStore,
+  DEFAULT_AUTO_LOCK_SECONDS,
+  LOCKOUT_BASE_MS,
+  LOCKOUT_MAX_MS,
+  LOCKOUT_THRESHOLD,
+} from '../constants';
+import {
   getDataKeyFromSecureStore,
   saveDataKeyToSecureStore,
   setBiometricFlag,
 } from '../storage/secure';
-
-type UnlockMethod = 'master' | 'pin' | 'pattern' | 'biometric';
 
 type VaultContextValue = {
   ready: boolean;
@@ -83,13 +85,12 @@ export function useVault() {
   return ctx;
 }
 
+/** Delay applied after a failed unlock, doubling past the threshold and capped. */
 function computeLockoutMs(failedAttempts: number): number {
-  // after 5 failures: 30s, 60s, 120s, 300s... capped
-  if (failedAttempts < 5) return 0;
-  const step = failedAttempts - 4; // 1-based after threshold
-  const base = 30_000;
-  const ms = base * Math.pow(2, Math.min(step - 1, 4)); // 30s,60s,120s,240s,480s
-  return Math.min(ms, 10 * 60_000);
+  if (failedAttempts < LOCKOUT_THRESHOLD) return 0;
+  const step = failedAttempts - (LOCKOUT_THRESHOLD - 1); // 1 on the first failure past the threshold
+  const ms = LOCKOUT_BASE_MS * Math.pow(2, Math.min(step - 1, 4));
+  return Math.min(ms, LOCKOUT_MAX_MS);
 }
 
 export function VaultProvider({ children }: { children: React.ReactNode }) {
@@ -103,7 +104,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
-  const [biometricSupportedName, setBiometricSupportedName] = useState('Ø§Ù„Ø¨ØµÙ…Ø©');
+  const [biometricSupportedName, setBiometricSupportedName] = useState('Biometrics');
 
   const refreshBiometricStatus = useCallback(async () => {
     try {
@@ -114,11 +115,11 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       setBiometricEnrolled(enrolled);
       // Name
       if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-        setBiometricSupportedName('Ø¨ØµÙ…Ø© Ø§Ù„Ø¥ØµØ¨Ø¹');
+        setBiometricSupportedName('Fingerprint');
       } else if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-        setBiometricSupportedName('Ø¨ØµÙ…Ø© Ø§Ù„ÙˆØ¬Ù‡');
+        setBiometricSupportedName('Face unlock');
       } else {
-        setBiometricSupportedName('Ø§Ù„Ø¨ØµÙ…Ø©');
+        setBiometricSupportedName('Biometrics');
       }
     } catch {
       setBiometricAvailable(false);
@@ -165,7 +166,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         backgroundAtRef.current = null;
         if (at != null && !locked && meta) {
           const elapsed = Date.now() - at;
-          if (elapsed >= (meta.autoLockSeconds ?? 30) * 1000) {
+          if (elapsed >= (meta.autoLockSeconds ?? DEFAULT_AUTO_LOCK_SECONDS) * 1000) {
             lock();
           }
         }
@@ -275,27 +276,27 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const unlockWithBiometric = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const m = await loadMeta();
-    if (!m?.biometricEnabled) return { ok: false, error: 'Ø§Ù„Ø¨ØµÙ…Ø© ØºÙŠØ± Ù…ÙØ¹Ù‘Ù„Ø©.' };
+    if (!m?.biometricEnabled) return { ok: false, error: 'Biometric unlock is not enabled.' };
     try {
       const has = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!has) return { ok: false, error: 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¹ØªØ§Ø¯ Ø¨ØµÙ…Ø© Ø¹Ù„Ù‰ Ù‡Ø°Ø§ Ø§Ù„Ø¬Ù‡Ø§Ø².' };
-      if (!enrolled) return { ok: false, error: 'Ù„Ù… ÙŠØªÙ… ØªØ³Ø¬ÙŠÙ„ Ø¨ØµÙ…Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø¬Ù‡Ø§Ø².' };
+      if (!has) return { ok: false, error: 'This device has no biometric hardware.' };
+      if (!enrolled) return { ok: false, error: 'No fingerprint or face is enrolled on this device.' };
       const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'Ø§ÙØªØ­ Ø§Ù„Ø®Ø²Ù†Ø© Ø¨Ø§Ù„Ø¨ØµÙ…Ø©',
-        cancelLabel: 'Ø¥Ù„ØºØ§Ø¡',
+        promptMessage: 'Unlock your vault with biometrics',
+        cancelLabel: 'Cancel',
         disableDeviceFallback: true,
         biometricsSecurityLevel: 'strong',
       } as any);
       if (!res.success) {
-        return { ok: false, error: res.error === 'user_cancel' ? undefined : 'ÙØ´Ù„ Ø§Ù„ØªØ­Ù‚Ù‚ Ø¨Ø§Ù„Ø¨ØµÙ…Ø©.' };
+        return { ok: false, error: res.error === 'user_cancel' ? undefined : 'Biometric verification failed.' };
       }
       const b64 = await getDataKeyFromSecureStore();
-      if (!b64) return { ok: false, error: 'Ù…ÙØªØ§Ø­ Ø§Ù„Ø®Ø²Ù†Ø© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯. Ø§ÙØªØ­ Ø¨ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ø±ÙˆØ± Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠØ©.' };
+      if (!b64) return { ok: false, error: 'The vault key is missing from secure storage. Unlock with your master password.' };
       await unlockWithDataKey(base64ToBytes(b64));
       return { ok: true };
     } catch (e: any) {
-      return { ok: false, error: 'ØªØ¹Ø°Ø± Ø§Ø³ØªØ®Ø¯Ø§Ù… Ø§Ù„Ø¨ØµÙ…Ø©.' };
+      return { ok: false, error: 'Could not use biometrics.' };
     }
   }, [unlockWithDataKey]);
 

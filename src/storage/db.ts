@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system';
 import { Meta, VaultData, WrappedKeyFile } from '../types';
 import { decryptVault, encryptVault, EncryptedRecord } from '../crypto/vaultCrypto';
+import { DEFAULT_AUTO_LOCK_SECONDS } from '../constants';
 
 const DIR = FileSystem.documentDirectory + 'vault/';
 const META_PATH = DIR + 'meta.json';
@@ -74,7 +75,7 @@ export function defaultMeta(): Meta {
   return {
     version: 1,
     createdAt: Date.now(),
-    autoLockSeconds: 30,
+    autoLockSeconds: DEFAULT_AUTO_LOCK_SECONDS,
     hasPin: false,
     hasPattern: false,
     biometricEnabled: false,

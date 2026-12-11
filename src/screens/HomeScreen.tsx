@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import type { RootNavigation } from '../navigation';
 import { Screen } from '../components/Screen';
 import { IconBadge } from '../components/IconBadge';
 import { useVault } from '../context/VaultContext';
@@ -18,7 +19,7 @@ export type PlatformGroupItem = {
 
 export function HomeScreen() {
   const { entries, lock } = useVault();
-  const nav = useNavigation<any>();
+  const nav = useNavigation<RootNavigation>();
   const [q, setQ] = useState('');
 
   const groups = useMemo(() => {

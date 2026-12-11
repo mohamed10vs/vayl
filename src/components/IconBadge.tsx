@@ -2,7 +2,6 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { initials } from '../utils/platform';
-import { theme } from '../theme';
 
 type Props = {
   name: string;

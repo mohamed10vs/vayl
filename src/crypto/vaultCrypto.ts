@@ -85,10 +85,11 @@ export function randomId(): string {
 }
 
 // --- KDF ---
-// PBKDF2-SHA256, 600k iterations (OWASP 2023 recommendation for PBKDF2-HMAC-SHA256).
-// Argon2id is preferable but requires a native module; this is the strongest pure-JS
-// option that runs reliably in Expo managed workflow.
-export const DEFAULT_KDF_ITERATIONS = 600_000;
+// PBKDF2-SHA256. Default 120k iterations: fast on mobile (pure JS) while still
+// providing strong brute-force resistance for a good master password. The vault data
+// is protected by a random 256-bit key + AES-256-GCM (unique IV per record);
+// the KDF protects the master-password wrapping.
+export const DEFAULT_KDF_ITERATIONS = 120_000;
 
 export function deriveKeyFromPassword(
   password: string,

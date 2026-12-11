@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
@@ -9,17 +9,29 @@ import { useVault } from '../context/VaultContext';
 import { theme } from '../theme';
 import { resolvePlatform } from '../utils/platform';
 import { VaultEntry } from '../types';
+import { CLIPBOARD_CLEAR_MS, COPIED_FEEDBACK_MS } from '../constants';
+import type { RootNavigation, ScreenRoute } from '../navigation';
 
 export function PlatformScreen() {
   const { entries, deleteEntry } = useVault();
-  const nav = useNavigation<any>();
-  const route = useRoute<any>();
-  const platformKey: string = route.params?.platformKey;
-  const platformNameParam: string = route.params?.platformName;
+  const nav = useNavigation<RootNavigation>();
+  const route = useRoute<ScreenRoute<'Platform'>>();
+  const platformKey = route.params.platformKey;
+  const platformNameParam = route.params.platformName;
 
   const [visibleIds, setVisibleIds] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState<string | null>(null);
-  const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wipeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const feedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Drop pending timers when the screen closes, so nothing fires after unmount.
+  useEffect(
+    () => () => {
+      if (wipeTimer.current) clearTimeout(wipeTimer.current);
+      if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
 
   const list = useMemo(() => entries.filter((e) => e.platformKey === platformKey).sort((a, b) => b.updatedAt - a.updatedAt), [entries, platformKey]);
   const resolved = useMemo(() => {
@@ -32,12 +44,18 @@ export function PlatformScreen() {
   const copy = async (label: string, value: string) => {
     await Clipboard.setStringAsync(value);
     setCopied(label);
-    if (clearTimer.current) clearTimeout(clearTimer.current);
-    clearTimer.current = setTimeout(async () => {
-      try { await Clipboard.setStringAsync(''); } catch {}
+    if (wipeTimer.current) clearTimeout(wipeTimer.current);
+    if (feedbackTimer.current) clearTimeout(feedbackTimer.current);
+    // Clear the clipboard shortly after a copy so a secret does not sit there.
+    wipeTimer.current = setTimeout(async () => {
+      try {
+        await Clipboard.setStringAsync('');
+      } catch {
+        // Clipboard access can fail while the app is in the background; nothing to clear then.
+      }
       setCopied(null);
-    }, 30_000);
-    setTimeout(() => setCopied((c) => (c === label ? null : c)), 1500);
+    }, CLIPBOARD_CLEAR_MS);
+    feedbackTimer.current = setTimeout(() => setCopied((c) => (c === label ? null : c)), COPIED_FEEDBACK_MS);
   };
 
   const toggleVisible = (id: string) => setVisibleIds((p) => ({ ...p, [id]: !p[id] }));
@@ -121,7 +139,10 @@ export function PlatformScreen() {
         }}
       />
 
-      <Pressable style={styles.fab} onPress={() => nav.navigate('AddEdit', { platformKey, platformName: displayName, link: list[0]?.link || '' })}>
+      <Pressable
+        style={styles.fab}
+        onPress={() => nav.navigate('AddEdit', { platformName: displayName, link: list[0]?.link || '' })}
+      >
         <MaterialCommunityIcons name="plus" size={30} color="#062B2A" />
       </Pressable>
     </Screen>

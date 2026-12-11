@@ -1,14 +1,25 @@
 {
-  "name": "password-pro",
+  "name": "vayl",
   "version": "1.0.0",
   "private": true,
+  "description": "Offline, encrypted password vault for Android, built with Expo and React Native.",
   "main": "node_modules/expo/AppEntry.js",
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
     "web": "expo start --web",
+    "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mohamed10vs/vayl.git"
+  },
+  "author": "Mohamed Morsi",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=18"
   },
   "dependencies": {
     "@expo/vector-icons": "~14.0.4",

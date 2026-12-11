@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
@@ -9,9 +9,19 @@ import { useNavigation } from '@react-navigation/native';
 import { Screen } from '../components/Screen';
 import { useVault } from '../context/VaultContext';
 import { theme } from '../theme';
+import {
+  DEFAULT_AUTO_LOCK_SECONDS,
+  MAX_AUTO_LOCK_SECONDS,
+  MIN_AUTO_LOCK_SECONDS,
+  MIN_MASTER_PASSWORD_LENGTH,
+  MIN_PATTERN_DOTS,
+  MIN_PIN_LENGTH,
+  MAX_PIN_LENGTH,
+} from '../constants';
+import type { RootNavigation } from '../navigation';
 
 export function SettingsScreen() {
-  const nav = useNavigation<any>();
+  const nav = useNavigation<RootNavigation>();
   const {
     meta,
     changeMasterPassword,
@@ -33,13 +43,13 @@ export function SettingsScreen() {
   const [newPw2, setNewPw2] = useState('');
   const [pin, setPinValue] = useState('');
   const [pattern, setPatternValue] = useState('');
-  const [autoLock, setAutoLock] = useState(String(meta?.autoLockSeconds ?? 30));
+  const [autoLock, setAutoLock] = useState(String(meta?.autoLockSeconds ?? DEFAULT_AUTO_LOCK_SECONDS));
   const [backupPw, setBackupPw] = useState('');
   const [importPw, setImportPw] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => { void refreshBiometricStatus(); }, [refreshBiometricStatus]);
-  useEffect(() => { setAutoLock(String(meta?.autoLockSeconds ?? 30)); }, [meta?.autoLockSeconds]);
+  useEffect(() => { setAutoLock(String(meta?.autoLockSeconds ?? DEFAULT_AUTO_LOCK_SECONDS)); }, [meta?.autoLockSeconds]);
 
   const openSecuritySettings = async () => {
     try {
@@ -55,7 +65,10 @@ export function SettingsScreen() {
 
   const onChangePassword = async () => {
     if (!currentPw || !newPw) { Alert.alert('Missing info', 'Enter current and new master password.'); return; }
-    if (newPw.length < 10) { Alert.alert('Weak password', 'New master password must be at least 10 characters.'); return; }
+    if (newPw.length < MIN_MASTER_PASSWORD_LENGTH) {
+      Alert.alert('Weak password', `New master password must be at least ${MIN_MASTER_PASSWORD_LENGTH} characters.`);
+      return;
+    }
     if (newPw !== newPw2) { Alert.alert('Mismatch', 'Password confirmation does not match.'); return; }
     setBusy(true);
     await new Promise<void>((r) => setTimeout(r, 80));
@@ -67,7 +80,10 @@ export function SettingsScreen() {
   };
 
   const onSavePin = async () => {
-    if (!/^\d{4,8}$/.test(pin)) { Alert.alert('Invalid PIN', 'PIN must be 4 to 8 digits.'); return; }
+    if (!new RegExp(`^\\d{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`).test(pin)) {
+      Alert.alert('Invalid PIN', `PIN must be ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits.`);
+      return;
+    }
     await setPin(pin);
     setPinValue('');
     Alert.alert('Saved', 'PIN saved.');
@@ -80,7 +96,10 @@ export function SettingsScreen() {
 
   const onSavePattern = async () => {
     const nodes = pattern.replace(/[^0-8-]/g, '').split('-').filter(Boolean);
-    if (nodes.length < 4) { Alert.alert('Invalid pattern', 'Pattern must contain at least 4 dots. Example: 0-4-8-5-2'); return; }
+    if (nodes.length < MIN_PATTERN_DOTS) {
+      Alert.alert('Invalid pattern', `Pattern must contain at least ${MIN_PATTERN_DOTS} dots. Example: 0-4-8-5-2`);
+      return;
+    }
     await setPattern(nodes.join('-'));
     setPatternValue('');
     Alert.alert('Saved', 'Pattern saved.');
@@ -112,7 +131,10 @@ export function SettingsScreen() {
 
   const onSaveAutoLock = async () => {
     const n = parseInt(autoLock, 10);
-    if (Number.isNaN(n) || n < 10 || n > 600) { Alert.alert('Invalid value', 'Enter a value between 10 and 600 seconds.'); return; }
+    if (Number.isNaN(n) || n < MIN_AUTO_LOCK_SECONDS || n > MAX_AUTO_LOCK_SECONDS) {
+      Alert.alert('Invalid value', `Enter a value between ${MIN_AUTO_LOCK_SECONDS} and ${MAX_AUTO_LOCK_SECONDS} seconds.`);
+      return;
+    }
     await setAutoLockSeconds(n);
     Alert.alert('Saved', 'Auto-lock time saved.');
   };
@@ -210,8 +232,13 @@ export function SettingsScreen() {
         </Section>
 
         <Section title="Auto-lock">
-          <Text style={styles.hint}>Lock the vault after leaving the app (seconds). Default: 30</Text>
-          <Input label="Seconds (10 - 600)" value={autoLock} onChangeText={setAutoLock} keyboardType="number-pad" />
+          <Text style={styles.hint}>Lock the vault after leaving the app (seconds). Default: {DEFAULT_AUTO_LOCK_SECONDS}</Text>
+          <Input
+            label={`Seconds (${MIN_AUTO_LOCK_SECONDS} - ${MAX_AUTO_LOCK_SECONDS})`}
+            value={autoLock}
+            onChangeText={setAutoLock}
+            keyboardType="number-pad"
+          />
           <ActionBtn label="Save" onPress={onSaveAutoLock} />
         </Section>
 
@@ -229,8 +256,8 @@ export function SettingsScreen() {
           <ActionBtn label="Lock vault now" onPress={lock} tone="danger" />
         </Section>
 
-        <Text style={styles.footer}>VAYL â€” Offline encrypted vault</Text>
-        <Text style={styles.footer}>Â© Mohamed Morsi. All rights reserved.</Text>
+        <Text style={styles.footer}>VAYL - Offline encrypted vault</Text>
+        <Text style={styles.footer}>(c) Mohamed Morsi. All rights reserved.</Text>
       </ScrollView>
     </Screen>
   );

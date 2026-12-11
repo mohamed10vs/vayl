@@ -8,6 +8,7 @@ import * as ScreenCapture from 'expo-screen-capture';
 import { StatusBar } from 'expo-status-bar';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { VaultProvider, useVault } from './src/context/VaultContext';
+import type { RootStackParamList } from './src/navigation';
 import { SetupScreen } from './src/screens/SetupScreen';
 import { LockScreen } from './src/screens/LockScreen';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -22,7 +23,7 @@ if (I18nManager.isRTL) {
   I18nManager.forceRTL(false);
 }
 
-const Stack = createNativeStackNavigator();
+const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const navTheme = {
   ...DefaultTheme,

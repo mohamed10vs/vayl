@@ -9,11 +9,12 @@ import { useVault } from '../context/VaultContext';
 import { theme } from '../theme';
 import { resolvePlatform, normalizePlatformKey } from '../utils/platform';
 import { generatePassword, passwordStrength } from '../utils/password';
+import type { RootNavigation, ScreenRoute } from '../navigation';
 
 export function AddEditScreen() {
   const { entries, addEntry, updateEntry } = useVault();
-  const nav = useNavigation<any>();
-  const route = useRoute<any>();
+  const nav = useNavigation<RootNavigation>();
+  const route = useRoute<ScreenRoute<'AddEdit'>>();
   const entryId: string | undefined = route.params?.entryId;
   const existing = useMemo(() => entries.find((e) => e.id === entryId), [entries, entryId]);
 

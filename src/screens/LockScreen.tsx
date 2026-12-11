@@ -62,11 +62,11 @@ export function LockScreen() {
     if (!res.ok && res.error) setError(res.error);
   }, [busy, unlockWithBiometric]);
 
+  // Offer the biometric prompt as soon as the lock screen is ready.
   useEffect(() => {
-    if (mode === 'biometric' && hasBio) {
-      const t = setTimeout(() => { void tryBiometric(); }, 350);
-      return () => clearTimeout(t);
-    }
+    if (mode !== 'biometric' || !hasBio) return;
+    const timer = setTimeout(() => { void tryBiometric(); }, 350);
+    return () => clearTimeout(timer);
   }, [mode, hasBio, tryBiometric]);
 
   const submitPin = async () => {

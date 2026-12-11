@@ -1,4 +1,4 @@
-﻿import { randomBytesSecure } from '../crypto/vaultCrypto';
+import { randomBytesSecure } from '../crypto/vaultCrypto';
 
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const LOWER = 'abcdefghijkmnopqrstuvwxyz';
@@ -21,6 +21,11 @@ export const defaultPasswordOptions: PasswordOptions = {
   symbols: true,
 };
 
+/**
+ * Builds a random password from the selected character pools.
+ * Every selected pool contributes at least one character, then the result is
+ * shuffled, so the character classes are never grouped at the start.
+ */
 export function generatePassword(opts: PasswordOptions = defaultPasswordOptions): string {
   const pools: string[] = [];
   if (opts.upper) pools.push(UPPER);
@@ -61,15 +66,26 @@ function randInt(maxExclusive: number): number {
   }
 }
 
-export function passwordStrength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
+export const STRENGTH_LABELS = ['Very weak', 'Weak', 'Fair', 'Strong', 'Very strong'] as const;
+
+export type PasswordStrength = {
+  score: 0 | 1 | 2 | 3 | 4;
+  label: (typeof STRENGTH_LABELS)[number];
+};
+
+/**
+ * Rough offline strength estimate for the meter shown next to password fields.
+ * Length carries the most weight and character variety adds to it. This is a hint
+ * for the user, not a measurement of real entropy.
+ */
+export function passwordStrength(pw: string): PasswordStrength {
   let score = 0;
   if (pw.length >= 8) score++;
   if (pw.length >= 12) score++;
   if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) score++;
   if (/\d/.test(pw)) score++;
   if (/[^a-zA-Z0-9]/.test(pw)) score++;
-  // normalize to 0-4
-  const s = Math.min(4, Math.max(0, score - 1)) as 0 | 1 | 2 | 3 | 4;
-  const labels = ['Ø¶Ø¹ÙŠÙØ© Ø¬Ø¯Ø§Ù‹', 'Ø¶Ø¹ÙŠÙØ©', 'Ù…ØªÙˆØ³Ø·Ø©', 'Ù‚ÙˆÙŠØ©', 'Ù‚ÙˆÙŠØ© Ø¬Ø¯Ø§Ù‹'];
-  return { score: s, label: labels[s] };
+  // The five checks above map onto the four bars of the meter.
+  const s = Math.min(4, Math.max(0, score - 1)) as PasswordStrength['score'];
+  return { score: s, label: STRENGTH_LABELS[s] };
 }

@@ -7,6 +7,13 @@ import { PasswordField } from '../components/PasswordField';
 import { useVault } from '../context/VaultContext';
 import { theme } from '../theme';
 import { passwordStrength } from '../utils/password';
+import {
+  MIN_MASTER_PASSWORD_LENGTH,
+  MIN_PATTERN_DOTS,
+  MIN_PIN_LENGTH,
+  MAX_PIN_LENGTH,
+  RECOMMENDED_MASTER_PASSWORD_LENGTH,
+} from '../constants';
 
 type Step = 'master' | 'quick';
 
@@ -22,8 +29,11 @@ export function SetupScreen() {
   const strength = useMemo(() => passwordStrength(master), [master]);
 
   const onCreate = async () => {
-    if (master.length < 10) {
-      Alert.alert('Weak master password', 'Use at least 10 characters (14+ recommended).');
+    if (master.length < MIN_MASTER_PASSWORD_LENGTH) {
+      Alert.alert(
+        'Weak master password',
+        `Use at least ${MIN_MASTER_PASSWORD_LENGTH} characters (${RECOMMENDED_MASTER_PASSWORD_LENGTH}+ recommended).`,
+      );
       return;
     }
     if (master !== master2) {
@@ -48,8 +58,8 @@ export function SetupScreen() {
   };
 
   const savePin = async () => {
-    if (!/^\d{4,8}$/.test(pin)) {
-      Alert.alert('Invalid PIN', 'PIN must be 4 to 8 digits.');
+    if (!new RegExp(`^\\d{${MIN_PIN_LENGTH},${MAX_PIN_LENGTH}}$`).test(pin)) {
+      Alert.alert('Invalid PIN', `PIN must be ${MIN_PIN_LENGTH} to ${MAX_PIN_LENGTH} digits.`);
       return;
     }
     await setPin(pin);
@@ -59,8 +69,8 @@ export function SetupScreen() {
   const savePattern = async () => {
     const normalized = pattern.replace(/[^0-8-]/g, '');
     const nodes = normalized.split('-').filter(Boolean);
-    if (nodes.length < 4) {
-      Alert.alert('Invalid pattern', 'Pattern must contain at least 4 dots. Example: 0-4-8-5-2');
+    if (nodes.length < MIN_PATTERN_DOTS) {
+      Alert.alert('Invalid pattern', `Pattern must contain at least ${MIN_PATTERN_DOTS} dots. Example: 0-4-8-5-2`);
       return;
     }
     await setPattern(nodes.join('-'));
@@ -144,7 +154,7 @@ export function SetupScreen() {
 
           <View style={styles.tips}>
             <Text style={styles.tipsTitle}>Tips</Text>
-            <Text style={styles.tip}>• At least 10 characters (14+ recommended)</Text>
+            <Text style={styles.tip}>• At least {MIN_MASTER_PASSWORD_LENGTH} characters ({RECOMMENDED_MASTER_PASSWORD_LENGTH}+ recommended)</Text>
             <Text style={styles.tip}>• Mix uppercase, lowercase, numbers, and symbols</Text>
             <Text style={styles.tip}>• Do not reuse a password from another service</Text>
           </View>

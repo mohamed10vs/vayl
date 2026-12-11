@@ -1,0 +1,28 @@
+# dependencies
+node_modules/
+
+# expo
+.expo/
+dist/
+web-build/
+*.orig.*
+
+# native
+android/
+ios/
+
+# env
+.env
+.env.*
+
+# logs
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# local vault exports (never commit)
+*.ppvault

@@ -29,7 +29,6 @@ export function PasswordField({ label, value, onChangeText, placeholder, editabl
           autoCapitalize="none"
           autoCorrect={false}
           editable={editable}
-          textAlign="right"
         />
         {onGenerate ? (
           <Pressable onPress={onGenerate} style={styles.iconBtn} hitSlop={8}>
@@ -45,9 +44,9 @@ export function PasswordField({ label, value, onChangeText, placeholder, editabl
 }
 
 const styles = StyleSheet.create({
-  label: { color: theme.colors.textMuted, marginBottom: 8, textAlign: 'right', fontSize: 13 },
+  label: { color: theme.colors.textMuted, marginBottom: 8, textAlign: 'left', fontSize: 13 },
   row: {
-    flexDirection: 'row-reverse',
+    flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.surface2,
     borderWidth: 1,
@@ -61,7 +60,7 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     fontSize: 16,
     paddingVertical: 10,
-    textAlign: 'right',
+    textAlign: 'left',
   },
   iconBtn: { paddingHorizontal: 6, paddingVertical: 6, marginLeft: 4 },
 });

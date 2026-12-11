@@ -1,4 +1,4 @@
-import { randomBytesSecure } from '../crypto/vaultCrypto';
+﻿import { randomBytesSecure } from '../crypto/vaultCrypto';
 
 const UPPER = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
 const LOWER = 'abcdefghijkmnopqrstuvwxyz';
@@ -70,6 +70,6 @@ export function passwordStrength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label:
   if (/[^a-zA-Z0-9]/.test(pw)) score++;
   // normalize to 0-4
   const s = Math.min(4, Math.max(0, score - 1)) as 0 | 1 | 2 | 3 | 4;
-  const labels = ['ضعيفة جداً', 'ضعيفة', 'متوسطة', 'قوية', 'قوية جداً'];
+  const labels = ['Ø¶Ø¹ÙŠÙØ© Ø¬Ø¯Ø§Ù‹', 'Ø¶Ø¹ÙŠÙØ©', 'Ù…ØªÙˆØ³Ø·Ø©', 'Ù‚ÙˆÙŠØ©', 'Ù‚ÙˆÙŠØ© Ø¬Ø¯Ø§Ù‹'];
   return { score: s, label: labels[s] };
 }

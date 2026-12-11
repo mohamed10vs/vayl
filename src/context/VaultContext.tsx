@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+﻿import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { Meta, VaultData, VaultEntry } from '../types';
@@ -103,7 +103,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnrolled, setBiometricEnrolled] = useState(false);
-  const [biometricSupportedName, setBiometricSupportedName] = useState('البصمة');
+  const [biometricSupportedName, setBiometricSupportedName] = useState('Ø§Ù„Ø¨ØµÙ…Ø©');
 
   const refreshBiometricStatus = useCallback(async () => {
     try {
@@ -114,11 +114,11 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       setBiometricEnrolled(enrolled);
       // Name
       if (types.includes(LocalAuthentication.AuthenticationType.FINGERPRINT)) {
-        setBiometricSupportedName('بصمة الإصبع');
+        setBiometricSupportedName('Ø¨ØµÙ…Ø© Ø§Ù„Ø¥ØµØ¨Ø¹');
       } else if (types.includes(LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION)) {
-        setBiometricSupportedName('بصمة الوجه');
+        setBiometricSupportedName('Ø¨ØµÙ…Ø© Ø§Ù„ÙˆØ¬Ù‡');
       } else {
-        setBiometricSupportedName('البصمة');
+        setBiometricSupportedName('Ø§Ù„Ø¨ØµÙ…Ø©');
       }
     } catch {
       setBiometricAvailable(false);
@@ -275,27 +275,27 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const unlockWithBiometric = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
     const m = await loadMeta();
-    if (!m?.biometricEnabled) return { ok: false, error: 'البصمة غير مفعّلة.' };
+    if (!m?.biometricEnabled) return { ok: false, error: 'Ø§Ù„Ø¨ØµÙ…Ø© ØºÙŠØ± Ù…ÙØ¹Ù‘Ù„Ø©.' };
     try {
       const has = await LocalAuthentication.hasHardwareAsync();
       const enrolled = await LocalAuthentication.isEnrolledAsync();
-      if (!has) return { ok: false, error: 'لا توجد عتاد بصمة على هذا الجهاز.' };
-      if (!enrolled) return { ok: false, error: 'لم يتم تسجيل بصمة على الجهاز.' };
+      if (!has) return { ok: false, error: 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¹ØªØ§Ø¯ Ø¨ØµÙ…Ø© Ø¹Ù„Ù‰ Ù‡Ø°Ø§ Ø§Ù„Ø¬Ù‡Ø§Ø².' };
+      if (!enrolled) return { ok: false, error: 'Ù„Ù… ÙŠØªÙ… ØªØ³Ø¬ÙŠÙ„ Ø¨ØµÙ…Ø© Ø¹Ù„Ù‰ Ø§Ù„Ø¬Ù‡Ø§Ø².' };
       const res = await LocalAuthentication.authenticateAsync({
-        promptMessage: 'افتح الخزنة بالبصمة',
-        cancelLabel: 'إلغاء',
+        promptMessage: 'Ø§ÙØªØ­ Ø§Ù„Ø®Ø²Ù†Ø© Ø¨Ø§Ù„Ø¨ØµÙ…Ø©',
+        cancelLabel: 'Ø¥Ù„ØºØ§Ø¡',
         disableDeviceFallback: true,
         biometricsSecurityLevel: 'strong',
       } as any);
       if (!res.success) {
-        return { ok: false, error: res.error === 'user_cancel' ? undefined : 'فشل التحقق بالبصمة.' };
+        return { ok: false, error: res.error === 'user_cancel' ? undefined : 'ÙØ´Ù„ Ø§Ù„ØªØ­Ù‚Ù‚ Ø¨Ø§Ù„Ø¨ØµÙ…Ø©.' };
       }
       const b64 = await getDataKeyFromSecureStore();
-      if (!b64) return { ok: false, error: 'مفتاح الخزنة غير موجود. افتح بكلمة المرور الرئيسية.' };
+      if (!b64) return { ok: false, error: 'Ù…ÙØªØ§Ø­ Ø§Ù„Ø®Ø²Ù†Ø© ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯. Ø§ÙØªØ­ Ø¨ÙƒÙ„Ù…Ø© Ø§Ù„Ù…Ø±ÙˆØ± Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠØ©.' };
       await unlockWithDataKey(base64ToBytes(b64));
       return { ok: true };
     } catch (e: any) {
-      return { ok: false, error: 'تعذر استخدام البصمة.' };
+      return { ok: false, error: 'ØªØ¹Ø°Ø± Ø§Ø³ØªØ®Ø¯Ø§Ù… Ø§Ù„Ø¨ØµÙ…Ø©.' };
     }
   }, [unlockWithDataKey]);
 

@@ -21,11 +21,17 @@ export function SetupScreen() {
 
   const strength = useMemo(() => passwordStrength(master), [master]);
 
-  const canContinue = master.length >= 10 && master === master2 && strength.score >= 2;
-
   const onCreate = async () => {
-    if (!canContinue) {
-      Alert.alert('تنبيه', 'أدخل كلمة مرور رئيسية قوية (10 أحرف على الأقل) مع تأكيد مطابق.');
+    if (master.length < 10) {
+      Alert.alert('Weak master password', 'Use at least 10 characters (14+ recommended).');
+      return;
+    }
+    if (master !== master2) {
+      Alert.alert('Passwords do not match', 'Please re-enter the same master password.');
+      return;
+    }
+    if (strength.score < 2) {
+      Alert.alert('Password too weak', 'Add uppercase/lowercase letters, numbers, and symbols to make it stronger.');
       return;
     }
     setBusy(true);
@@ -33,7 +39,7 @@ export function SetupScreen() {
       await setupMasterPassword(master);
       setStep('quick');
     } catch (e) {
-      Alert.alert('خطأ', 'تعذر إنشاء الخزنة. حاول مرة أخرى.');
+      Alert.alert('Error', 'Could not create the vault. Please try again.');
     } finally {
       setBusy(false);
     }
@@ -41,44 +47,43 @@ export function SetupScreen() {
 
   const savePin = async () => {
     if (!/^\d{4,8}$/.test(pin)) {
-      Alert.alert('تنبيه', 'رمز PIN يجب أن يكون من 4 إلى 8 أرقام.');
+      Alert.alert('Invalid PIN', 'PIN must be 4 to 8 digits.');
       return;
     }
     await setPin(pin);
-    Alert.alert('تم', 'تم حفظ رمز PIN.');
+    Alert.alert('Saved', 'PIN saved.');
   };
 
   const savePattern = async () => {
-    // pattern is entered as digits like 0-2-4-6-8 for simplicity
     const normalized = pattern.replace(/[^0-8-]/g, '');
     const nodes = normalized.split('-').filter(Boolean);
     if (nodes.length < 4) {
-      Alert.alert('تنبيه', 'النمط يجب أن يحتوي 4 نقاط على الأقل. مثال: 0-4-8-5-2');
+      Alert.alert('Invalid pattern', 'Pattern must contain at least 4 dots. Example: 0-4-8-5-2');
       return;
     }
     await setPattern(nodes.join('-'));
-    Alert.alert('تم', 'تم حفظ النمط.');
+    Alert.alert('Saved', 'Pattern saved.');
   };
 
   const enableBio = async () => {
     await refreshBiometricStatus();
     if (!biometricAvailable) {
-      Alert.alert('غير متاح', 'لا يوجد عتاد بصمة على هذا الجهاز.');
+      Alert.alert('Not available', 'This device has no biometric hardware.');
       return;
     }
     if (!biometricEnrolled) {
       Alert.alert(
-        'لا توجد بصمة مسجلة',
-        'لم يتم تسجيل أي بصمة على الجهاز. افتح إعدادات الأمان لتسجيل بصمة أولاً.',
+        'No fingerprint enrolled',
+        'No fingerprint is enrolled on this device. Open security settings to enroll one first.',
         [
-          { text: 'إلغاء', style: 'cancel' },
-          { text: 'فتح الإعدادات', onPress: openSecuritySettings },
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Open settings', onPress: openSecuritySettings },
         ],
       );
       return;
     }
     await setBiometricEnabled(true);
-    Alert.alert('تم', `تم تفعيل ${biometricSupportedName}.`);
+    Alert.alert('Enabled', `${biometricSupportedName} has been enabled.`);
   };
 
   const openSecuritySettings = async () => {
@@ -101,17 +106,18 @@ export function SetupScreen() {
             <View style={styles.heroIcon}>
               <MaterialCommunityIcons name="shield-lock" size={42} color={theme.colors.accent} />
             </View>
-            <Text style={styles.title}>أنشئ خزنتك الآمنة</Text>
+            <Text style={styles.brand}>VAYL</Text>
+            <Text style={styles.title}>Create your vault</Text>
             <Text style={styles.subtitle}>
-              هذه الكلمة هي المفتاح الوحيد لفك تشفير بياناتك. لا يمكن استعادتها إذا نُسيت.
+              Your master password is the only key to decrypt your data. It cannot be recovered if you forget it.
             </Text>
           </View>
 
           <PasswordField
-            label="كلمة المرور الرئيسية"
+            label="Master password"
             value={master}
             onChangeText={setMaster}
-            placeholder="أدخل كلمة مرور قوية"
+            placeholder="Enter a strong password"
           />
           <View style={styles.strengthRow}>
             <View style={styles.strengthBars}>
@@ -126,30 +132,31 @@ export function SetupScreen() {
           </View>
 
           <PasswordField
-            label="تأكيد كلمة المرور"
+            label="Confirm password"
             value={master2}
             onChangeText={setMaster2}
-            placeholder="أعد إدخال كلمة المرور"
+            placeholder="Re-enter master password"
             style={{ marginTop: 16 }}
           />
-          {master2.length > 0 && master !== master2 ? <Text style={styles.error}>كلمتا المرور غير متطابقتين.</Text> : null}
+          {master2.length > 0 && master !== master2 ? <Text style={styles.error}>Passwords do not match.</Text> : null}
 
           <View style={styles.tips}>
-            <Text style={styles.tipsTitle}>نصائح:</Text>
-            <Text style={styles.tip}>• 10 أحرف على الأقل (يفضل 14+)</Text>
-            <Text style={styles.tip}>• مزيج من أحرف كبيرة وصغيرة وأرقام ورموز</Text>
-            <Text style={styles.tip}>• لا تستخدم كلمة مرور مستعملة في مكان آخر</Text>
+            <Text style={styles.tipsTitle}>Tips</Text>
+            <Text style={styles.tip}>• At least 10 characters (14+ recommended)</Text>
+            <Text style={styles.tip}>• Mix uppercase, lowercase, numbers, and symbols</Text>
+            <Text style={styles.tip}>• Do not reuse a password from another service</Text>
           </View>
 
-          <Pressable style={[styles.primaryBtn, (!canContinue || busy) && styles.btnDisabled]} onPress={onCreate} disabled={!canContinue || busy}>
-            <Text style={styles.primaryBtnText}>{busy ? 'جارٍ الإنشاء...' : 'إنشاء الخزنة'}</Text>
+          <Pressable style={[styles.primaryBtn, busy && styles.btnDisabled]} onPress={onCreate} disabled={busy}>
+            <Text style={styles.primaryBtnText}>{busy ? 'Creating vault...' : 'Create vault'}</Text>
           </Pressable>
+
+          <Text style={styles.copyright}>© Mohamed Morsi</Text>
         </ScrollView>
       </Screen>
     );
   }
 
-  // quick unlock step
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -157,35 +164,34 @@ export function SetupScreen() {
           <View style={styles.heroIcon}>
             <MaterialCommunityIcons name="lock-check" size={42} color={theme.colors.accent} />
           </View>
-          <Text style={styles.title}>خيارات الفتح السريع</Text>
+          <Text style={styles.title}>Quick unlock options</Text>
           <Text style={styles.subtitle}>
-            اختر طرق فتح سريعة اختيارية لهذا الجهاز. كلمة المرور الرئيسية ستعمل دائماً.
+            Optional quick unlock methods for this device. Your master password always works.
           </Text>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>رمز PIN</Text>
-          <Text style={styles.cardHint}>4 إلى 8 أرقام. للفتح السريع فقط.</Text>
+          <Text style={styles.cardTitle}>PIN</Text>
+          <Text style={styles.cardHint}>4 to 8 digits. Quick unlock only.</Text>
           <TextInput
             style={styles.input}
             value={pin}
             onChangeText={setPinValue}
-            placeholder="مثال: 2468"
+            placeholder="Example: 2468"
             placeholderTextColor={theme.colors.textMuted}
             keyboardType="number-pad"
             secureTextEntry
             maxLength={8}
-            textAlign="right"
           />
           <Pressable style={styles.secondaryBtn} onPress={savePin}>
-            <Text style={styles.secondaryBtnText}>حفظ PIN</Text>
+            <Text style={styles.secondaryBtnText}>Save PIN</Text>
           </Pressable>
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>النمط</Text>
+          <Text style={styles.cardTitle}>Pattern</Text>
           <Text style={styles.cardHint}>
-            أدخل النمط كسلسلة نقاط من 0 إلى 8 (من اليسار للأعلى إلى اليمين للأسفل). مثال: 0-4-8-5-2
+            Enter the pattern as dot numbers from 0 to 8 (left-to-right, top-to-bottom). Example: 0-4-8-5-2
           </Text>
           <TextInput
             style={styles.input}
@@ -194,7 +200,6 @@ export function SetupScreen() {
             placeholder="0-4-8-5-2"
             placeholderTextColor={theme.colors.textMuted}
             autoCapitalize="none"
-            textAlign="right"
           />
           <View style={styles.patternPreview}>
             {[0, 1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
@@ -207,35 +212,36 @@ export function SetupScreen() {
             })}
           </View>
           <Pressable style={styles.secondaryBtn} onPress={savePattern}>
-            <Text style={styles.secondaryBtnText}>حفظ النمط</Text>
+            <Text style={styles.secondaryBtnText}>Save pattern</Text>
           </Pressable>
         </View>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>{biometricSupportedName}</Text>
           <Text style={styles.cardHint}>
-            تُستخدم البصمة المسجلة على الجهاز فقط (بصمة قوية). لن يُستخدم PIN/نمط الشاشة كبديل.
+            Uses only fingerprints enrolled on this device (strong biometrics). The phone screen PIN/pattern is never used as a fallback.
           </Text>
           {!biometricAvailable ? (
-            <Text style={styles.warning}>لا يوجد عتاد بصمة على هذا الجهاز. سيتم إخفاء خيار البصمة.</Text>
+            <Text style={styles.warning}>This device has no biometric hardware. The fingerprint option will be hidden.</Text>
           ) : !biometricEnrolled ? (
             <View>
-              <Text style={styles.warning}>لا توجد بصمة مسجلة على الجهاز.</Text>
+              <Text style={styles.warning}>No fingerprint is enrolled on this device.</Text>
               <Pressable style={styles.secondaryBtn} onPress={openSecuritySettings}>
-                <Text style={styles.secondaryBtnText}>فتح إعدادات الأمان</Text>
+                <Text style={styles.secondaryBtnText}>Open security settings</Text>
               </Pressable>
             </View>
           ) : (
             <Pressable style={styles.secondaryBtn} onPress={enableBio}>
-              <Text style={styles.secondaryBtnText}>تفعيل {biometricSupportedName}</Text>
+              <Text style={styles.secondaryBtnText}>Enable {biometricSupportedName}</Text>
             </Pressable>
           )}
         </View>
 
         <Pressable style={styles.primaryBtn} onPress={() => { void finishSetup(); }}>
-          <Text style={styles.primaryBtnText}>الدخول إلى الخزنة</Text>
+          <Text style={styles.primaryBtnText}>Enter vault</Text>
         </Pressable>
-        <Text style={styles.footerNote}>يمكنك تغيير هذه الخيارات لاحقاً من الإعدادات.</Text>
+        <Text style={styles.footerNote}>You can change these options later in Settings.</Text>
+        <Text style={styles.copyright}>© Mohamed Morsi</Text>
       </ScrollView>
     </Screen>
   );
@@ -255,30 +261,32 @@ const styles = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', marginBottom: 16,
     borderWidth: 1, borderColor: theme.colors.accent + '44',
   },
-  title: { color: theme.colors.text, fontSize: 26, fontWeight: '800', textAlign: 'center' },
+  brand: { color: theme.colors.accent, fontSize: 14, fontWeight: '800', letterSpacing: 4, marginBottom: 6 },
+  title: { color: theme.colors.text, fontSize: 28, fontWeight: '800', textAlign: 'center' },
   subtitle: { color: theme.colors.textMuted, fontSize: 14, lineHeight: 22, textAlign: 'center', marginTop: 10, paddingHorizontal: 10 },
-  strengthRow: { flexDirection: 'row-reverse', alignItems: 'center', marginTop: 10, gap: 10 },
-  strengthBars: { flexDirection: 'row-reverse', gap: 6, flex: 1 },
+  strengthRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10, gap: 10 },
+  strengthBars: { flexDirection: 'row', gap: 6, flex: 1 },
   strengthBar: { flex: 1, height: 5, borderRadius: 99 },
-  strengthText: { fontSize: 12, fontWeight: '700', minWidth: 70, textAlign: 'left' },
-  error: { color: theme.colors.danger, marginTop: 8, textAlign: 'right' },
+  strengthText: { fontSize: 12, fontWeight: '700', minWidth: 70, textAlign: 'right' },
+  error: { color: theme.colors.danger, marginTop: 8, textAlign: 'left' },
   tips: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.md, padding: 14, marginTop: 20, borderWidth: 1, borderColor: theme.colors.border },
-  tipsTitle: { color: theme.colors.text, fontWeight: '700', marginBottom: 8, textAlign: 'right' },
-  tip: { color: theme.colors.textMuted, lineHeight: 22, textAlign: 'right' },
+  tipsTitle: { color: theme.colors.text, fontWeight: '700', marginBottom: 8, textAlign: 'left' },
+  tip: { color: theme.colors.textMuted, lineHeight: 22, textAlign: 'left' },
   primaryBtn: { backgroundColor: theme.colors.accent, paddingVertical: 15, borderRadius: theme.radius.md, alignItems: 'center', marginTop: 24 },
   btnDisabled: { opacity: 0.5 },
   primaryBtnText: { color: '#062B2A', fontWeight: '800', fontSize: 16 },
   card: { backgroundColor: theme.colors.surface, borderRadius: theme.radius.lg, padding: 16, marginBottom: 14, borderWidth: 1, borderColor: theme.colors.border },
-  cardTitle: { color: theme.colors.text, fontSize: 18, fontWeight: '700', textAlign: 'right' },
-  cardHint: { color: theme.colors.textMuted, marginTop: 6, marginBottom: 12, lineHeight: 20, textAlign: 'right' },
-  input: { backgroundColor: theme.colors.surface2, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, color: theme.colors.text, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, textAlign: 'right' },
+  cardTitle: { color: theme.colors.text, fontSize: 18, fontWeight: '700', textAlign: 'left' },
+  cardHint: { color: theme.colors.textMuted, marginTop: 6, marginBottom: 12, lineHeight: 20, textAlign: 'left' },
+  input: { backgroundColor: theme.colors.surface2, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, color: theme.colors.text, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, textAlign: 'left' },
   secondaryBtn: { marginTop: 12, paddingVertical: 12, borderRadius: theme.radius.md, alignItems: 'center', backgroundColor: theme.colors.accentSoft, borderWidth: 1, borderColor: theme.colors.accent + '44' },
   secondaryBtnText: { color: theme.colors.accent, fontWeight: '700' },
-  warning: { color: theme.colors.warning, textAlign: 'right', lineHeight: 20 },
-  patternPreview: { flexDirection: 'row-reverse', flexWrap: 'wrap', width: 180, alignSelf: 'center', marginTop: 10, gap: 10, justifyContent: 'center' },
+  warning: { color: theme.colors.warning, textAlign: 'left', lineHeight: 20 },
+  patternPreview: { flexDirection: 'row', flexWrap: 'wrap', width: 180, alignSelf: 'center', marginTop: 10, gap: 10, justifyContent: 'center' },
   dot: { width: 44, height: 44, borderRadius: 22, backgroundColor: theme.colors.surface2, borderWidth: 1, borderColor: theme.colors.border, alignItems: 'center', justifyContent: 'center' },
   dotActive: { backgroundColor: theme.colors.accentSoft, borderColor: theme.colors.accent },
   dotText: { color: theme.colors.textMuted, fontWeight: '700' },
   dotTextActive: { color: theme.colors.accent },
   footerNote: { color: theme.colors.textMuted, textAlign: 'center', marginTop: 8 },
+  copyright: { color: theme.colors.textMuted, textAlign: 'center', marginTop: 24, fontSize: 12, opacity: 0.8 },
 });

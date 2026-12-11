@@ -1,36 +1,33 @@
-{
+﻿{
   "expo": {
-    "name": "مدير كلمات المرور",
+    "name": "Vayl",
     "slug": "password-pro",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
-    "scheme": "passwordpro",
+    "scheme": "vayl",
     "newArchEnabled": true,
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#0F1115"
+      "backgroundColor": "#0B0F14"
     },
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSFaceIDUsageDescription": "يُستخدم لفتح الخزنة بالبصمة."
+        "NSFaceIDUsageDescription": "Used to unlock your vault with biometrics."
       }
     },
     "android": {
       "package": "com.passwordpro.app",
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#0F1115"
+        "backgroundColor": "#0B0F14"
       },
       "allowBackup": false,
       "softwareKeyboardLayoutMode": "pan",
-      "permissions": [
-        "android.permission.USE_BIOMETRIC",
-        "android.permission.USE_FINGERPRINT"
-      ]
+      "permissions": []
     },
     "plugins": [
       "expo-secure-store",
@@ -39,8 +36,6 @@
       "expo-font"
     ],
     "extra": {
-      "supportsRTL": true,
-      "forcesRTL": true,
       "eas": {
         "projectId": "f95d9133-6e67-4c17-811a-1b8af0d79635"
       }

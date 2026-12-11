@@ -5,31 +5,75 @@ import * as Crypto from 'expo-crypto';
 import { KdfParams, VaultData, VaultEntry, WrappedKeyFile } from '../types';
 
 // --- encoding helpers ---
+// Hermes provides TextEncoder/TextDecoder on current React Native versions, but
+// not on every runtime, so both helpers keep a pure-JS path. The fallbacks below
+// are full UTF-8 codecs; the old ones leaned on the deprecated escape/unescape
+// pair, which mangles anything outside Latin-1.
+
 export function utf8Encode(str: string): Uint8Array {
   if (typeof TextEncoder !== 'undefined') {
     return new TextEncoder().encode(str);
   }
-  // Fallback
-  const encoded = unescape(encodeURIComponent(str));
-  const bytes = new Uint8Array(encoded.length);
-  for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
-  return bytes;
+  const bytes: number[] = [];
+  for (let i = 0; i < str.length; i++) {
+    let code = str.charCodeAt(i);
+    // Fold surrogate pairs into a single code point.
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+      const next = str.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        code = 0x10000 + ((code - 0xd800) << 10) + (next - 0xdc00);
+        i++;
+      }
+    }
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f),
+      );
+    }
+  }
+  return new Uint8Array(bytes);
 }
+
 export function utf8Decode(bytes: Uint8Array): string {
   if (typeof TextDecoder !== 'undefined') {
     return new TextDecoder().decode(bytes);
   }
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  return decodeURIComponent(escape(binary));
+  let out = '';
+  let i = 0;
+  while (i < bytes.length) {
+    const b0 = bytes[i++];
+    if (b0 < 0x80) {
+      out += String.fromCharCode(b0);
+    } else if (b0 < 0xe0) {
+      out += String.fromCharCode(((b0 & 0x1f) << 6) | (bytes[i++] & 0x3f));
+    } else if (b0 < 0xf0) {
+      out += String.fromCharCode(((b0 & 0x0f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f));
+    } else {
+      const codePoint =
+        ((b0 & 0x07) << 18) | ((bytes[i++] & 0x3f) << 12) | ((bytes[i++] & 0x3f) << 6) | (bytes[i++] & 0x3f);
+      const pair = codePoint - 0x10000;
+      out += String.fromCharCode(0xd800 + (pair >> 10), 0xdc00 + (pair & 0x3ff));
+    }
+  }
+  return out;
 }
 
-function hasBtoa(): boolean {
+/** btoa/atob are not present on every React Native runtime. */
+function hasBase64Globals(): boolean {
   return typeof btoa === 'function' && typeof atob === 'function';
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  if (hasBtoa()) {
+  if (hasBase64Globals()) {
     let binary = '';
     for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
     return btoa(binary);
@@ -47,7 +91,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return out;
 }
 export function base64ToBytes(b64: string): Uint8Array {
-  if (hasBtoa()) {
+  if (hasBase64Globals()) {
     const binary = atob(b64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -85,10 +129,13 @@ export function randomId(): string {
 }
 
 // --- KDF ---
-// PBKDF2-SHA256. Default 120k iterations: fast on mobile (pure JS) while still
-// providing strong brute-force resistance for a good master password. The vault data
-// is protected by a random 256-bit key + AES-256-GCM (unique IV per record);
-// the KDF protects the master-password wrapping.
+// PBKDF2-SHA256 over the master password. 120k iterations is a deliberate
+// trade-off: the pure-JS implementation runs on the device, and the unlock has to
+// stay usable on low-end phones. It sits below the 600k iterations OWASP suggests
+// for PBKDF2-SHA256, so the master password itself has to carry the strength
+// (see docs/SECURITY.md). The vault data is protected by a random 256-bit key
+// with AES-256-GCM and a unique IV per record; the KDF only guards the wrapping
+// of that key.
 export const DEFAULT_KDF_ITERATIONS = 120_000;
 
 export function deriveKeyFromPassword(
@@ -117,6 +164,9 @@ export function generateDataKey(): Uint8Array {
   return randomBytesSecure(32); // 256-bit
 }
 
+// Constant encrypted with the derived key to check the master password before
+// unwrapping the data key. The value is part of the on-disk format: changing it
+// would lock every existing vault out.
 const VERIFIER_PLAINTEXT = 'password_pro_v1_verifier';
 
 export function createWrappedKeyFile(masterPassword: string, dataKey: Uint8Array): WrappedKeyFile {
@@ -196,6 +246,8 @@ export function decryptVault(dataKey: Uint8Array, enc: { version: 1; records: En
 
 // --- backup (whole-file encryption derived from master password) ---
 export type BackupFile = {
+  // Format id kept from the app's original name so backups exported before the
+  // Vayl rename still import.
   format: 'password-pro-backup';
   version: 1;
   kdf: KdfParams;

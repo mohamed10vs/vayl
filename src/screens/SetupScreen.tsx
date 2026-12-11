@@ -36,10 +36,12 @@ export function SetupScreen() {
     }
     setBusy(true);
     try {
+      // Let the UI render the loading state before heavy PBKDF2 work blocks JS thread.
+      await new Promise<void>((r) => setTimeout(r, 80));
       await setupMasterPassword(master);
       setStep('quick');
-    } catch (e) {
-      Alert.alert('Error', 'Could not create the vault. Please try again.');
+    } catch (e: any) {
+      Alert.alert('Error', `Could not create the vault.\n\n${e?.message || String(e)}`);
     } finally {
       setBusy(false);
     }
@@ -150,6 +152,7 @@ export function SetupScreen() {
           <Pressable style={[styles.primaryBtn, busy && styles.btnDisabled]} onPress={onCreate} disabled={busy}>
             <Text style={styles.primaryBtnText}>{busy ? 'Creating vault...' : 'Create vault'}</Text>
           </Pressable>
+          {busy ? <Text style={styles.busyNote}>Securing your vault, this may take a few seconds...</Text> : null}
 
           <Text style={styles.copyright}>© Mohamed Morsi</Text>
         </ScrollView>
@@ -288,5 +291,6 @@ const styles = StyleSheet.create({
   dotText: { color: theme.colors.textMuted, fontWeight: '700' },
   dotTextActive: { color: theme.colors.accent },
   footerNote: { color: theme.colors.textMuted, textAlign: 'center', marginTop: 8 },
+  busyNote: { color: theme.colors.accent, textAlign: 'center', marginTop: 10, fontSize: 13 },
   copyright: { color: theme.colors.textMuted, textAlign: 'center', marginTop: 24, fontSize: 12, opacity: 0.8 },
 });

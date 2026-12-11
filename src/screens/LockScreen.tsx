@@ -93,6 +93,7 @@ export function LockScreen() {
     if (!master) { setError('Enter your master password.'); return; }
     setBusy(true);
     setError(null);
+    await new Promise<void>((r) => setTimeout(r, 80));
     const ok = await unlockWithMasterPassword(master);
     setBusy(false);
     if (!ok) { setMaster(''); await onFail('Incorrect master password.'); }
@@ -187,7 +188,7 @@ export function LockScreen() {
               autoCorrect={false}
             />
             <Pressable style={[styles.primaryBtn, busy && styles.btnDisabled]} onPress={submitMaster} disabled={busy}>
-              <Text style={styles.primaryBtnText}>Unlock</Text>
+              <Text style={styles.primaryBtnText}>{busy ? 'Unlocking...' : 'Unlock'}</Text>
             </Pressable>
           </View>
         )}

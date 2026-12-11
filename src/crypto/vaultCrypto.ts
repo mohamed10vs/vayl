@@ -6,23 +6,67 @@ import { KdfParams, VaultData, VaultEntry, WrappedKeyFile } from '../types';
 
 // --- encoding helpers ---
 export function utf8Encode(str: string): Uint8Array {
-  return new TextEncoder().encode(str);
+  if (typeof TextEncoder !== 'undefined') {
+    return new TextEncoder().encode(str);
+  }
+  // Fallback
+  const encoded = unescape(encodeURIComponent(str));
+  const bytes = new Uint8Array(encoded.length);
+  for (let i = 0; i < encoded.length; i++) bytes[i] = encoded.charCodeAt(i);
+  return bytes;
 }
 export function utf8Decode(bytes: Uint8Array): string {
-  return new TextDecoder().decode(bytes);
+  if (typeof TextDecoder !== 'undefined') {
+    return new TextDecoder().decode(bytes);
+  }
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return decodeURIComponent(escape(binary));
+}
+
+function hasBtoa(): boolean {
+  return typeof btoa === 'function' && typeof atob === 'function';
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = '';
-  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
-  // btoa is available in RN Hermes
-  return btoa(binary);
+  if (hasBtoa()) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+  // Fallback: manual base64
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const b1 = i + 1 < bytes.length ? bytes[i + 1] : 0;
+    const b2 = i + 2 < bytes.length ? bytes[i + 2] : 0;
+    const triplet = (b0 << 16) | (b1 << 8) | b2;
+    out += chars[(triplet >> 18) & 63] + chars[(triplet >> 12) & 63] + (i + 1 < bytes.length ? chars[(triplet >> 6) & 63] : '=') + (i + 2 < bytes.length ? chars[triplet & 63] : '=');
+  }
+  return out;
 }
 export function base64ToBytes(b64: string): Uint8Array {
-  const binary = atob(b64);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-  return bytes;
+  if (hasBtoa()) {
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+  const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  const clean = b64.replace(/[^A-Za-z0-9+/=]/g, '');
+  const out: number[] = [];
+  for (let i = 0; i < clean.length; i += 4) {
+    const c0 = chars.indexOf(clean[i]);
+    const c1 = chars.indexOf(clean[i + 1]);
+    const c2 = clean[i + 2] === '=' ? -1 : chars.indexOf(clean[i + 2]);
+    const c3 = clean[i + 3] === '=' ? -1 : chars.indexOf(clean[i + 3]);
+    const triplet = (c0 << 18) | (c1 << 12) | ((c2 === -1 ? 0 : c2) << 6) | (c3 === -1 ? 0 : c3);
+    out.push((triplet >> 16) & 255);
+    if (c2 !== -1) out.push((triplet >> 8) & 255);
+    if (c3 !== -1) out.push(triplet & 255);
+  }
+  return new Uint8Array(out);
 }
 
 export function bytesToHex(bytes: Uint8Array): string {

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+﻿import React, { useEffect, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Sharing from 'expo-sharing';
@@ -58,6 +58,7 @@ export function SettingsScreen() {
     if (newPw.length < 10) { Alert.alert('Weak password', 'New master password must be at least 10 characters.'); return; }
     if (newPw !== newPw2) { Alert.alert('Mismatch', 'Password confirmation does not match.'); return; }
     setBusy(true);
+    await new Promise<void>((r) => setTimeout(r, 80));
     const ok = await changeMasterPassword(currentPw, newPw);
     setBusy(false);
     if (!ok) { Alert.alert('Error', 'Current master password is incorrect.'); return; }
@@ -119,6 +120,7 @@ export function SettingsScreen() {
   const onExport = async () => {
     if (!backupPw) { Alert.alert('Missing password', 'Enter your master password to export the backup.'); return; }
     setBusy(true);
+    await new Promise<void>((r) => setTimeout(r, 80));
     try {
       const json = await exportBackup(backupPw);
       const name = `vayl-backup-${new Date().toISOString().slice(0, 10)}.vayl`;
@@ -141,6 +143,7 @@ export function SettingsScreen() {
   const onImport = async () => {
     if (!importPw) { Alert.alert('Missing password', 'Enter the master password for this backup file.'); return; }
     setBusy(true);
+    await new Promise<void>((r) => setTimeout(r, 80));
     try {
       const res = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
       if (res.canceled || !res.assets?.[0]?.uri) { setBusy(false); return; }
@@ -226,8 +229,8 @@ export function SettingsScreen() {
           <ActionBtn label="Lock vault now" onPress={lock} tone="danger" />
         </Section>
 
-        <Text style={styles.footer}>VAYL — Offline encrypted vault</Text>
-        <Text style={styles.footer}>© Mohamed Morsi. All rights reserved.</Text>
+        <Text style={styles.footer}>VAYL â€” Offline encrypted vault</Text>
+        <Text style={styles.footer}>Â© Mohamed Morsi. All rights reserved.</Text>
       </ScrollView>
     </Screen>
   );
@@ -309,3 +312,4 @@ const styles = StyleSheet.create({
   dotTextActive: { color: theme.colors.accent },
   footer: { color: theme.colors.textMuted, textAlign: 'center', marginTop: 6, fontSize: 12 },
 });
+
